@@ -17,6 +17,7 @@ class Config(context: Context) : BaseConfig(context) {
         private const val RECENT_OTP_MESSAGE = "recent_otp_message"
         private const val RECENT_OTP_THREAD = "recent_otp_thread"
         private const val RECENT_OTP_DISMISSED = "recent_otp_dismissed"
+        private const val RECENT_OTP_EXPIRY_MINUTES = "recent_otp_expiry_minutes"
         private const val INBOX_INITIALIZATION_PROCESSED = "inbox_initialization_processed"
         private const val INBOX_INITIALIZATION_TOTAL = "inbox_initialization_total"
         private const val INBOX_INITIALIZATION_COMPLETE = "inbox_initialization_complete"
@@ -101,6 +102,10 @@ class Config(context: Context) : BaseConfig(context) {
     var isRecentOtpDismissed: Boolean
         get() = prefs.getBoolean(RECENT_OTP_DISMISSED, false)
         set(value) = prefs.edit().putBoolean(RECENT_OTP_DISMISSED, value).apply()
+
+    var recentOtpExpiryMinutes: Int
+        get() = prefs.getInt(RECENT_OTP_EXPIRY_MINUTES, 60)
+        set(value) = prefs.edit().putInt(RECENT_OTP_EXPIRY_MINUTES, value).apply()
 
     fun saveRecentOtp(code: String, sender: String, messageId: Long, threadId: Long) {
         prefs.edit().putString(RECENT_OTP, code).putString(RECENT_OTP_SENDER, sender)

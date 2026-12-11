@@ -119,6 +119,7 @@ class MainActivity : SimpleActivity() {
     private var inboxHasMorePages = true
     private var inboxPageLoading = false
     private var inboxPageGeneration = 0
+    private var recentOtpExpiryRunnable: Runnable? = null
     private var displayedInboxConversations = arrayListOf<Conversation>()
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -189,6 +190,9 @@ class MainActivity : SimpleActivity() {
     }
 
     override fun onDestroy() {
+        binding.root.findViewById<android.view.View>(R.id.recent_otp_card)
+            ?.let { card -> recentOtpExpiryRunnable?.let(card::removeCallbacks) }
+        recentOtpExpiryRunnable = null
         super.onDestroy()
         bus?.unregister(this)
     }
@@ -724,11 +728,20 @@ class MainActivity : SimpleActivity() {
         val card = binding.root.findViewById<android.view.View>(R.id.recent_otp_card) ?: return
         val codeView = binding.root.findViewById<android.widget.TextView>(R.id.recent_otp_code)
         val senderView = binding.root.findViewById<android.widget.TextView>(R.id.recent_otp_sender_time)
+        recentOtpExpiryRunnable?.let(card::removeCallbacks)
+        recentOtpExpiryRunnable = null
         val code = config.recentOtp
-        val visible = code.isNotBlank() && !config.isRecentOtpDismissed &&
+        val expiryMillis = config.recentOtpExpiryMinutes.coerceAtLeast(1) * 60_000L
+        val ageMillis = (System.currentTimeMillis() - config.recentOtpTime).coerceAtLeast(0L)
+        val expired = code.isNotBlank() && (config.recentOtpTime <= 0L || ageMillis >= expiryMillis)
+        if (expired) config.isRecentOtpDismissed = true
+        val visible = code.isNotBlank() && !config.isRecentOtpDismissed && !expired &&
             selectedCategory == SmsClassifier.Category.TRANSACTIONS
         card.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         if (!visible) return
+        val remainingMillis = (expiryMillis - ageMillis).coerceAtLeast(1L)
+        recentOtpExpiryRunnable = Runnable { updateRecentOtpCard() }
+        card.postDelayed(recentOtpExpiryRunnable, remainingMillis)
         val primary = getProperPrimaryColor()
         val surface = getProperBackgroundColor()
         val mix = 0.10f
