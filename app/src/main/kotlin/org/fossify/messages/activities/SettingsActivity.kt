@@ -114,6 +114,7 @@ class SettingsActivity : SimpleActivity() {
         setupGroupMessageAsMMS()
         setupKeepConversationsArchived()
         setupLockScreenVisibility()
+        setupRecentOtpExpiry()
         setupMMSFileSizeLimit()
         setupUseRecycleBin()
         setupEmptyRecycleBin()
@@ -319,6 +320,31 @@ class SettingsActivity : SimpleActivity() {
             settingsKeepConversationsArchived.toggle()
             config.keepConversationsArchived = settingsKeepConversationsArchived.isChecked
         }
+    }
+
+    private fun setupRecentOtpExpiry() = binding.apply {
+        settingsRecentOtpExpiry.text = getRecentOtpExpiryLabel(config.recentOtpExpiryMinutes)
+        settingsRecentOtpExpiryHolder.setOnClickListener {
+            val items = arrayListOf(
+                RadioItem(15, getString(R.string.otp_expiry_15_minutes)),
+                RadioItem(30, getString(R.string.otp_expiry_30_minutes)),
+                RadioItem(60, getString(R.string.otp_expiry_1_hour)),
+                RadioItem(120, getString(R.string.otp_expiry_2_hours)),
+                RadioItem(360, getString(R.string.otp_expiry_6_hours))
+            )
+            RadioGroupDialog(this@SettingsActivity, items, config.recentOtpExpiryMinutes) {
+                config.recentOtpExpiryMinutes = it as Int
+                settingsRecentOtpExpiry.text = getRecentOtpExpiryLabel(config.recentOtpExpiryMinutes)
+            }
+        }
+    }
+
+    private fun getRecentOtpExpiryLabel(minutes: Int): String = when (minutes) {
+        15 -> getString(R.string.otp_expiry_15_minutes)
+        30 -> getString(R.string.otp_expiry_30_minutes)
+        120 -> getString(R.string.otp_expiry_2_hours)
+        360 -> getString(R.string.otp_expiry_6_hours)
+        else -> getString(R.string.otp_expiry_1_hour)
     }
 
     private fun setupLockScreenVisibility() = binding.apply {

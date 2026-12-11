@@ -4,8 +4,14 @@
     <string name="category_automatic">Automatic</string>
     <string name="category_manual">Manual</string>
     <string name="sender_category_value">%1$s · %2$s</string>
-    <string name="messages_title">Messages</string>
+    <string name="messages_title">TidySMS</string>
     <string name="recent_otp">Recent OTP</string>
+    <string name="recent_otp_expiry">Recent OTP card duration</string>
+    <string name="otp_expiry_15_minutes">15 minutes</string>
+    <string name="otp_expiry_30_minutes">30 minutes</string>
+    <string name="otp_expiry_1_hour">1 hour</string>
+    <string name="otp_expiry_2_hours">2 hours</string>
+    <string name="otp_expiry_6_hours">6 hours</string>
     <string name="copy_otp">Copy OTP</string>
     <string name="otp_notification_title">Your OTP</string>
     <string name="show_spam">Spam</string>
@@ -23,7 +29,7 @@
     <string name="category_personal">Personal</string>
     <string name="category_uncategorised">Uncategorized</string>
     <string name="category_all">All</string>
-    <string name="app_launcher_name">TidySms</string>
+    <string name="app_launcher_name">TidySMS</string>
     <string name="share_crash_report">Share crash report</string>
     <string name="crash_report_subject">TidySMS crash report</string>
     <string name="no_crash_report">No crash report is available</string>

@@ -28,14 +28,10 @@ class InboxClassificationWorker(
     override fun doWork(): Result {
         val config = applicationContext.config
 
-        // A completed pass followed by a newly requested pass is a new progress
-        // session. An interrupted/retried pass must retain its durable progress.
-        if (config.inboxInitializationComplete) {
-            config.inboxInitializationProcessed = 0
-            config.inboxInitializationTotal = 0
-        }
-        config.inboxInitializationComplete = false
-
+        val wasAlreadyComplete = config.inboxInitializationComplete
+        val shouldNotifyInitialSetup = !config.inboxInitialSetupFinished
+        // Persist the legacy completion state before the incremental run resets it.
+        if (!shouldNotifyInitialSetup) config.inboxInitialSetupFinished = true
         val database = applicationContext.conversationsDB
         val conversations = database.getNonArchived().filter { !it.isScheduled }
         val total = conversations.size
@@ -61,6 +57,17 @@ class InboxClassificationWorker(
             !it.classificationManual &&
                 (it.inboxCategory == null || it.classifierVersion < SmsClassifier.CLASSIFIER_VERSION)
         }
+        // A queued APPEND_OR_REPLACE no-op must not reset progress or post Inbox Ready twice.
+        if (wasAlreadyComplete && pending.isEmpty()) {
+            return Result.success()
+        }
+
+        if (wasAlreadyComplete) {
+            config.inboxInitializationProcessed = 0
+            config.inboxInitializationTotal = 0
+        }
+        config.inboxInitializationComplete = false
+
         val batch = pending.take(MAX_THREADS_PER_RUN)
 
         // Room is the source of truth. Retain a high-water mark so a transiently
@@ -72,7 +79,7 @@ class InboxClassificationWorker(
         val progressTotal = maxOf(total, processedBefore)
         config.inboxInitializationTotal = progressTotal
         config.inboxInitializationProcessed = processedBefore
-        publishProgress(processedBefore, progressTotal)
+        if (shouldNotifyInitialSetup) publishProgress(processedBefore, progressTotal)
 
         batch.forEachIndexed { index, conversation ->
             if (isStopped) return Result.retry()
@@ -104,7 +111,7 @@ class InboxClassificationWorker(
                 .coerceAtMost(progressTotal)
             if ((index + 1) % PROGRESS_UPDATE_INTERVAL == 0 || index == batch.lastIndex) {
                 config.inboxInitializationProcessed = processed
-                publishProgress(processed, progressTotal)
+                if (shouldNotifyInitialSetup) publishProgress(processed, progressTotal)
             }
         }
 
@@ -116,7 +123,10 @@ class InboxClassificationWorker(
             config.inboxInitializationProcessed = progressTotal
             config.inboxInitializationTotal = progressTotal
             config.inboxInitializationComplete = true
-            postInitializationNotification(progressTotal, progressTotal, completed = true)
+            if (shouldNotifyInitialSetup) {
+                config.inboxInitialSetupFinished = true
+                postInitializationNotification(progressTotal, progressTotal, completed = true)
+            }
             Result.success()
         }
     }

@@ -119,6 +119,7 @@ class MainActivity : SimpleActivity() {
     private var inboxHasMorePages = true
     private var inboxPageLoading = false
     private var inboxPageGeneration = 0
+    private var recentOtpExpiryRunnable: Runnable? = null
     private var displayedInboxConversations = arrayListOf<Conversation>()
 
     private val binding by viewBinding(ActivityMainBinding::inflate)
@@ -189,6 +190,9 @@ class MainActivity : SimpleActivity() {
     }
 
     override fun onDestroy() {
+        binding.root.findViewById<android.view.View>(R.id.recent_otp_card)
+            ?.let { card -> recentOtpExpiryRunnable?.let(card::removeCallbacks) }
+        recentOtpExpiryRunnable = null
         super.onDestroy()
         bus?.unregister(this)
     }
@@ -490,8 +494,14 @@ class MainActivity : SimpleActivity() {
                     conversationsDB.deleteThreadId(threadId)
                 }
 
-                val newConversation =
-                    conversations.find { it.phoneNumber == cachedConversation.phoneNumber }
+                // A temporary thread may only be migrated when there is exactly one
+                // provider thread with the same sender shape. Never guess between
+                // multiple threads that happen to share the first phone number.
+                val matchingConversations = conversations.filter {
+                    it.phoneNumber == cachedConversation.phoneNumber &&
+                        it.isGroupConversation == cachedConversation.isGroupConversation
+                }
+                val newConversation = matchingConversations.singleOrNull()
                 if (isTemporaryThread && newConversation != null) {
                     // delete the original temporary thread and move any scheduled messages
                     // to the new thread
@@ -568,7 +578,8 @@ class MainActivity : SimpleActivity() {
         conversations: ArrayList<Conversation>,
         cached: Boolean = false,
     ) {
-        latestConversations = ArrayList(conversations)
+        // Thread ID is the stable provider identity; never collapse separate senders by phone number.
+        latestConversations = ArrayList(conversations.distinctBy { it.threadId })
         hasLoadedConversations = true
         if (cached && config.appRunCount == 1) {
             // there are no cached conversations on the first run so we show the
@@ -717,11 +728,20 @@ class MainActivity : SimpleActivity() {
         val card = binding.root.findViewById<android.view.View>(R.id.recent_otp_card) ?: return
         val codeView = binding.root.findViewById<android.widget.TextView>(R.id.recent_otp_code)
         val senderView = binding.root.findViewById<android.widget.TextView>(R.id.recent_otp_sender_time)
+        recentOtpExpiryRunnable?.let(card::removeCallbacks)
+        recentOtpExpiryRunnable = null
         val code = config.recentOtp
-        val visible = code.isNotBlank() && !config.isRecentOtpDismissed &&
+        val expiryMillis = config.recentOtpExpiryMinutes.coerceAtLeast(1) * 60_000L
+        val ageMillis = (System.currentTimeMillis() - config.recentOtpTime).coerceAtLeast(0L)
+        val expired = code.isNotBlank() && (config.recentOtpTime <= 0L || ageMillis >= expiryMillis)
+        if (expired) config.isRecentOtpDismissed = true
+        val visible = code.isNotBlank() && !config.isRecentOtpDismissed && !expired &&
             selectedCategory == SmsClassifier.Category.TRANSACTIONS
         card.visibility = if (visible) android.view.View.VISIBLE else android.view.View.GONE
         if (!visible) return
+        val remainingMillis = (expiryMillis - ageMillis).coerceAtLeast(1L)
+        recentOtpExpiryRunnable = Runnable { updateRecentOtpCard() }
+        card.postDelayed(recentOtpExpiryRunnable, remainingMillis)
         val primary = getProperPrimaryColor()
         val surface = getProperBackgroundColor()
         val mix = 0.10f
