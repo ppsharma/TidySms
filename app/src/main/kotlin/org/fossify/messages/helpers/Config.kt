@@ -20,6 +20,7 @@ class Config(context: Context) : BaseConfig(context) {
         private const val INBOX_INITIALIZATION_PROCESSED = "inbox_initialization_processed"
         private const val INBOX_INITIALIZATION_TOTAL = "inbox_initialization_total"
         private const val INBOX_INITIALIZATION_COMPLETE = "inbox_initialization_complete"
+        private const val INBOX_INITIAL_SETUP_FINISHED = "inbox_initial_setup_finished"
 
         fun newInstance(context: Context) = Config(context)
     }
@@ -80,6 +81,12 @@ class Config(context: Context) : BaseConfig(context) {
     var inboxInitializationComplete: Boolean
         get() = prefs.getBoolean(INBOX_INITIALIZATION_COMPLETE, false)
         set(value) = prefs.edit().putBoolean(INBOX_INITIALIZATION_COMPLETE, value).apply()
+
+    // Remains true after the first successful setup so later incoming threads can be
+    // classified silently without repeating the one-time "Inbox ready" notification.
+    var inboxInitialSetupFinished: Boolean
+        get() = prefs.getBoolean(INBOX_INITIAL_SETUP_FINISHED, inboxInitializationComplete)
+        set(value) = prefs.edit().putBoolean(INBOX_INITIAL_SETUP_FINISHED, value).apply()
 
     val recentOtp: String
         get() = prefs.getString(RECENT_OTP, "") ?: ""
